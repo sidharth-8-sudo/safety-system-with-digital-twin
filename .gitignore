@@ -1,0 +1,20 @@
+# colcon outputs
+build/
+install/
+log/
+Log/
+log.txt
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# External driver: its own git repo, cloned separately (see README)
+src/OrbbecSDK_ROS2/
+
+# Downloaded automatically by ultralytics on first run
+*.pt
+
+# Scratch captures / debugging output
+plc_sniff*.txt

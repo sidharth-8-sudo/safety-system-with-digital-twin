@@ -1,0 +1,21 @@
+plc_bridge:
+  ros__parameters:
+    plc_host: 192.168.1.5        # PLC on the isolated cell network
+    plc_port: 502
+    unit_id: 1
+    rate_hz: 20.0                # 50 ms cycle; PLC watchdog 500 ms
+    io_timeout_s: 0.10
+    reconnect_period_s: 1.0
+    safety_timeout_s: 0.30       # no /safety/state for 300 ms => send FAULT
+    plc_heartbeat_timeout_s: 0.50
+    publish_joint_states: true
+    write_enabled: true          # false = shadow mode (read robot state only; commissioning stage 6)
+    # cell = the EXISTING cell PLC program: X/Y/Z/U floats in D102..D109 (cell_layout.py), always read-only.
+    # contract = register_map.py blocks (D0..D9 / D100..D115) - only after FB_RosSafetyLink is installed.
+    register_layout: cell
+    arm_L1: 0.325                # m, Epson T6-602S arm 1 (VERIFY)
+    arm_L2: 0.275                # m, arm 2 (VERIFY)
+    elbow_hand: 1                # +1 / -1 = sign of J2 (Epson righty/lefty) - VERIFY against RC+ joint display
+    # Camera speed link (plc/CAM_SAFETY_cell.st): 300 = write the safety block to D300..D309. -1 = never write.
+    # Writing also needs write_enabled (real.launch.py plc_write:=true). Only blocks in cell_layout.FREE_BLOCKS.
+    cell_safety_block_start: -1

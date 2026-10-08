@@ -1,0 +1,19 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  pytest:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install "numpy<2" pyyaml pytest
+      - name: Unit tests (pure Python, no ROS needed)
+        env:
+          PYTHONPATH: src/scara_safety:src/scara_perception:src/scara_calibration:src/scara_plc_bridge
+        run: python -m pytest -q src/scara_safety/test src/scara_perception/test src/scara_calibration/test src/scara_plc_bridge/test

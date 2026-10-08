@@ -1,0 +1,7 @@
+# Twin-only bridge: used when the REAL Gemini EW is running. Only the clock is bridged, so the
+# simulated camera in scara_cell.sdf never publishes onto the real /camera/* topics.
+- ros_topic_name: /clock
+  gz_topic_name: /clock
+  ros_type_name: rosgraph_msgs/msg/Clock
+  gz_type_name: gz.msgs.Clock
+  direction: GZ_TO_ROS

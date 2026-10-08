@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Optional: keep ALL ROS 2 DDS traffic on the laptop (no multicast onto the PLC/cell network).
+     export CYCLONEDDS_URI=file://$HOME/scara_safety_ws/src/scara_bringup/config/cyclonedds_local.xml
+     (With the default Fast DDS on Jazzy, ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST achieves the same.) -->
+<CycloneDDS xmlns="https://cdds.io/config">
+  <Domain id="any">
+    <General>
+      <Interfaces><NetworkInterface name="lo"/></Interfaces>
+      <AllowMulticast>false</AllowMulticast>
+    </General>
+  </Domain>
+</CycloneDDS>

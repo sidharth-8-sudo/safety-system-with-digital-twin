@@ -1,0 +1,14 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>scara_plc_bridge</name>
+  <version>0.1.0</version>
+  <description>Linux-to-PLC bridge (Modbus TCP): writes the safety-state request, reads robot/PLC state</description>
+  <maintainer email="you@example.com">maintainer</maintainer>
+  <license>Apache-2.0</license>
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>geometry_msgs</exec_depend>
+  <exec_depend>sensor_msgs</exec_depend>
+  <exec_depend>scara_safety_msgs</exec_depend>
+  <test_depend>python3-pytest</test_depend>
+  <export><build_type>ament_python</build_type></export>
+</package>

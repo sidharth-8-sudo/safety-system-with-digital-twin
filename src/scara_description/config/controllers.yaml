@@ -1,0 +1,17 @@
+# Gazebo twin only. The real robot is NEVER driven through ros2_control.
+controller_manager:
+  ros__parameters:
+    update_rate: 100
+    twin_position_controller:
+      type: forward_command_controller/ForwardCommandController
+    twin_joint_state_broadcaster:
+      type: joint_state_broadcaster/JointStateBroadcaster
+
+twin_position_controller:
+  ros__parameters:
+    joints: [joint1, joint2, joint3, joint4]
+    interface_name: position
+
+twin_joint_state_broadcaster:
+  ros__parameters:
+    use_local_topics: true    # publishes ~/joint_states, NOT /joint_states (that topic belongs to the PLC bridge)

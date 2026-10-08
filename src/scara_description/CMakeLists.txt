@@ -1,0 +1,7 @@
+cmake_minimum_required(VERSION 3.8)
+project(scara_description)
+find_package(ament_cmake REQUIRED)
+install(DIRECTORY urdf launch rviz meshes config DESTINATION share/${PROJECT_NAME})
+# lets Gazebo resolve package://scara_description/meshes/... (adds <install>/share to GZ_SIM_RESOURCE_PATH)
+ament_environment_hooks("${CMAKE_CURRENT_SOURCE_DIR}/hooks/${PROJECT_NAME}.dsv.in")
+ament_package()

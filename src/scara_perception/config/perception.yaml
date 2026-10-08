@@ -1,0 +1,28 @@
+person_detector:
+  ros__parameters:
+    model: yolo11n-seg.pt        # segmentation model -> per-pixel person mask; yolo11n.pt also works (bbox fallback)
+    device: cpu                  # 'cuda:0' if the laptop has an NVIDIA GPU
+    confidence: 0.40
+    imgsz: 640
+    target_frame: base_link
+    min_depth_m: 0.25            # Gemini EW spec min ~0.2 m
+    max_depth_m: 4.5             # spec 0.2-3 m (general) / 5 m (performance mode)
+    min_valid_depth_ratio: 0.20  # below this the frame is considered blinded -> perception_valid=false
+    min_person_points: 30
+    pixel_stride: 3
+    floor_z_m: 0.05              # discard points below this height in base_link
+    frozen_frame_limit: 15       # identical consecutive depth frames => sensor frozen
+    tf_timeout_s: 0.05
+    publish_debug_image: true
+
+depth_intrusion:
+  ros__parameters:
+    target_frame: base_link
+    monitor_radius_m: 2.4        # = outermost zone
+    z_min_m: 0.10
+    z_max_m: 2.2
+    voxel_m: 0.08
+    min_cluster_points: 40
+    self_filter_margin_m: 0.12   # points within this distance of the arm capsules are the robot itself
+    background_frames: 30        # frames used by ~/learn_background
+    background_file: ''          # optional .npy to load/save the learned background

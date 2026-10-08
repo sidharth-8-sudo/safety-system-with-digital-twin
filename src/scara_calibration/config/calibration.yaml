@@ -1,0 +1,9 @@
+# Written by `ros2 service call /calibration_capture/solve std_srvs/srv/Trigger`.
+# Placeholder = nominal mounting (camera 2.0 m in front of the robot, 1.8 m high, tilted 35 deg down).
+parent_frame: base_link
+child_frame: camera_link
+translation: [2.0, 0.0, 1.8]
+rotation_xyzw: [-0.3007058, 0.0, 0.9537170, 0.0]   # yaw 180 deg (looking back at the robot) then pitch 35 deg down
+rms_error_mm: -1
+loo_error_mm: -1
+num_points: 0

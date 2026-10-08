@@ -1,0 +1,20 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>scara_calibration</name>
+  <version>0.1.0</version>
+  <description>Camera-to-robot extrinsic calibration (eye-to-hand, point registration) and TF publication</description>
+  <maintainer email="you@example.com">maintainer</maintainer>
+  <license>Apache-2.0</license>
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>tf2_ros_py</exec_depend>
+  <exec_depend>cv_bridge</exec_depend>
+  <exec_depend>message_filters</exec_depend>
+  <exec_depend>std_srvs</exec_depend>
+  <exec_depend>scara_safety</exec_depend>
+  <exec_depend>scara_perception</exec_depend>
+  <exec_depend>python3-numpy</exec_depend>
+  <exec_depend>python3-opencv</exec_depend>
+  <exec_depend>python3-yaml</exec_depend>
+  <test_depend>python3-pytest</test_depend>
+  <export><build_type>ament_python</build_type></export>
+</package>
