@@ -64,7 +64,7 @@ class Capture(Node):
         subs = [Subscriber(self, Image, '/camera/color/image_raw', qos_profile=qos_profile_sensor_data),
                 Subscriber(self, Image, '/camera/depth/image_raw', qos_profile=qos_profile_sensor_data),
                 Subscriber(self, CameraInfo, '/camera/depth/camera_info', qos_profile=qos_profile_sensor_data)]
-        self.sync = ApproximateTimeSynchronizer(subs, 5, 0.04)
+        self.sync = ApproximateTimeSynchronizer(subs, 5, 0.06)   # > half the depth period at 10 fps
         self.sync.registerCallback(self.on_frames)
         self.create_subscription(JointState, '/joint_states', self.on_joints, 50)
         self.create_service(Trigger, '~/capture', self.on_capture)

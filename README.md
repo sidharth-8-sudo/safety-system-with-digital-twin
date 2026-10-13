@@ -55,7 +55,8 @@ flowchart LR
 |---|---|
 | Simulation (Gazebo + mock PLC): detection → zones → speed 100 % / 30 % / 0 % | ✅ working |
 | Real cell: live robot pose from the PLC at 20 Hz, digital twin in RViz | ✅ working (read-only) |
-| Camera calibration on the real cell | 🔄 in progress (tool + solver done and tested) |
+| Camera calibration on the real cell (practice position) | ✅ 12 poses, 3.9 mm RMS, camera-vs-robot check 2.5 mm |
+| Dry run on the real cell (no robot control): person detection → RED zone, release after 1 s | ✅ working |
 | Camera → PLC → robot speed link | 📝 designed, reviewed, not yet commissioned |
 | Unit tests (zones, filters, kinematics, Modbus link, calibration solver) | ✅ 34 passing, run in CI |
 

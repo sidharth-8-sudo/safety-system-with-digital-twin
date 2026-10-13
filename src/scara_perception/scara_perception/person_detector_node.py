@@ -43,7 +43,8 @@ class PersonDetector(Node):
             ('target_frame', 'base_link'), ('min_depth_m', 0.25), ('max_depth_m', 4.5),
             ('min_valid_depth_ratio', 0.20), ('min_person_points', 30), ('pixel_stride', 3),
             ('floor_z_m', 0.05), ('frozen_frame_limit', 15), ('tf_timeout_s', 0.05),
-            ('publish_debug_image', True)])
+            ('publish_debug_image', True),
+            ('sync_slop_s', 0.06)])   # colour/depth pairing tolerance: > half the depth period (10 fps)
         self.P = {x.name: x.value for x in p}
 
         from ultralytics import YOLO   # imported here so the module loads without it for tests
@@ -55,7 +56,7 @@ class PersonDetector(Node):
         color = Subscriber(self, Image, '/camera/color/image_raw', qos_profile=qos_profile_sensor_data)
         depth = Subscriber(self, Image, '/camera/depth/image_raw', qos_profile=qos_profile_sensor_data)
         info = Subscriber(self, CameraInfo, '/camera/depth/camera_info', qos_profile=qos_profile_sensor_data)
-        self.sync = ApproximateTimeSynchronizer([color, depth, info], queue_size=5, slop=0.04)
+        self.sync = ApproximateTimeSynchronizer([color, depth, info], queue_size=5, slop=self.P['sync_slop_s'])
         self.sync.registerCallback(self.on_frames)
 
         self.pub = self.create_publisher(PersonArray, '/perception/persons', 5)

@@ -14,6 +14,7 @@ person_detector:
     frozen_frame_limit: 15       # identical consecutive depth frames => sensor frozen
     tf_timeout_s: 0.05
     publish_debug_image: true
+    sync_slop_s: 0.06            # colour/depth pairing tolerance; 0.04 dropped ~20 % of frames in bursts -> FAULT
 
 depth_intrusion:
   ros__parameters:

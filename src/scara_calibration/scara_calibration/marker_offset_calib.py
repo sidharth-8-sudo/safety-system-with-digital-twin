@@ -22,11 +22,32 @@ import time
 import numpy as np
 
 STORE = os.path.expanduser('~/scara_calibration_pairs.json')
+REF_IMAGE = os.path.expanduser('~/scara_calibration_ref.png')   # camera view at pose 1
+MAX_SHIFT_PX, MAX_ROT_DEG = 3.0, 0.3     # ~0.35 deg of camera rotation; 1 px is ~1.7 mm at 0.8 m
 TOOL_Z0 = 0.1805          # tool0 height at J3 = 0 (scara_description, CAD); Epson Z = J3 stroke (assumed)
 
 
+def camera_shift(ref, cur):
+    """Dominant image motion between two views (the static background): (shift px, rotation deg)."""
+    import cv2
+    orb = cv2.ORB_create(3000)
+    k1, d1 = orb.detectAndCompute(ref, None)
+    k2, d2 = orb.detectAndCompute(cur, None)
+    if d1 is None or d2 is None:
+        return None, None
+    m = sorted(cv2.BFMatcher(cv2.NORM_HAMMING, crossCheck=True).match(d1, d2), key=lambda x: x.distance)[:400]
+    if len(m) < 30:
+        return None, None
+    p1 = np.float32([k1[x.queryIdx].pt for x in m])
+    p2 = np.float32([k2[x.trainIdx].pt for x in m])
+    H, inl = cv2.estimateAffinePartial2D(p1, p2, method=cv2.RANSAC, ransacReprojThreshold=2.0)
+    if H is None or inl.sum() < 30:
+        return None, None
+    return float(np.hypot(H[0, 2], H[1, 2])), float(np.degrees(np.arctan2(H[1, 0], H[0, 0])))
+
+
 # ---------------------------------------------------------------- capture
-def capture(dict_name='DICT_4X4_50', marker_id=0, seconds=1.0):
+def capture(dict_name='DICT_4X4_50', marker_id=0, seconds=1.0, max_shift_px=MAX_SHIFT_PX):
     import cv2
     import rclpy
     from cv_bridge import CvBridge
@@ -45,6 +66,7 @@ def capture(dict_name='DICT_4X4_50', marker_id=0, seconds=1.0):
         if st['info'] is None or st['depth'] is None:
             return
         gray = cv2.cvtColor(bridge.imgmsg_to_cv2(msg, 'bgr8'), cv2.COLOR_BGR2GRAY)
+        st['gray'] = gray
         corners, ids, _ = det.detectMarkers(gray)
         if ids is None or marker_id not in ids.ravel():
             return
@@ -65,14 +87,30 @@ def capture(dict_name='DICT_4X4_50', marker_id=0, seconds=1.0):
                              qos_profile_sensor_data)
     node.create_subscription(Image, '/camera/depth/image_raw', lambda m: st.__setitem__('depth', m),
                              qos_profile_sensor_data)
-    node.create_subscription(Image, '/camera/color/image_raw', on_color, qos_profile_sensor_data)
+    st['ncolor'] = 0
+
+    def on_color_counted(msg):
+        st['ncolor'] += 1
+        on_color(msg)
+
+    node.create_subscription(Image, '/camera/color/image_raw', on_color_counted, qos_profile_sensor_data)
     node.create_subscription(PoseStamped, '/robot/tcp_pose', lambda m: st['poses'].append(m), 10)
+    # 1. wait until every stream is flowing (ROS discovery takes a moment after start-up)
     t0 = time.monotonic()
-    while time.monotonic() - t0 < seconds + 0.5:
+    while time.monotonic() - t0 < 5.0 and not (st['info'] and st['depth'] and st['poses'] and st['ncolor']):
+        rclpy.spin_once(node, timeout_sec=0.05)
+    ready = bool(st['info'] and st['depth'] and st['poses'] and st['ncolor'])
+    # 2. measure for a full window
+    st['pts'], st['poses'], st['ncolor'] = [], [], 0
+    t0 = time.monotonic()
+    while ready and time.monotonic() - t0 < seconds:
         rclpy.spin_once(node, timeout_sec=0.05)
     node.destroy_node()
     rclpy.try_shutdown()
 
+    if not ready:
+        sys.exit('REJECTED: no camera images or no robot pose within 5 s - is the session running and the '
+                 'PLC bridge connected?')
     if len(st['poses']) < 5:
         sys.exit('REJECTED: no robot pose (/robot/tcp_pose) - is the PLC bridge connected?')
     P = np.array([[m.pose.position.x, m.pose.position.y, m.pose.position.z,
@@ -80,12 +118,23 @@ def capture(dict_name='DICT_4X4_50', marker_id=0, seconds=1.0):
     if np.ptp(P[:, :3], 0).max() > 0.0005 or np.ptp(P[:, 3]) > math.radians(0.2):
         sys.exit('REJECTED: robot is moving - wait until it has stopped')
     if len(st['pts']) < 5:
-        sys.exit(f"REJECTED: marker seen in only {len(st['pts'])} frames (need >= 5) - check it is in view")
+        sys.exit(f"REJECTED: marker seen in only {len(st['pts'])} of {st['ncolor']} frames (need >= 5) - "
+                 'check it is in view')
     pts = np.array(st['pts'])
     if np.ptp(pts, 0).max() > 0.01:
         sys.exit('REJECTED: marker position unstable (> 10 mm) - is it swinging?')
 
     data = json.load(open(STORE)) if os.path.exists(STORE) else {'pairs': []}
+    # camera must not move during a calibration: compare the background with the first pose's image
+    if not data['pairs'] or not os.path.exists(REF_IMAGE):
+        cv2.imwrite(REF_IMAGE, st['gray'])
+    else:
+        shift, rot = camera_shift(cv2.imread(REF_IMAGE, cv2.IMREAD_GRAYSCALE), st['gray'])
+        if shift is None:
+            sys.exit('REJECTED: cannot compare the view with pose 1 (too little texture?) - check the camera')
+        if shift > max_shift_px or abs(rot) > MAX_ROT_DEG:
+            sys.exit(f'REJECTED: the CAMERA HAS MOVED since pose 1 (view shifted {shift:.1f} px, turned {rot:.2f} deg). '
+                     'Fix the camera and restart with "clear".')
     pair = {'cam': np.median(pts, 0).tolist(), 'xyzu': P.mean(0).tolist(), 'frame': st['frame'],
             'n_frames': len(pts), 'time': time.strftime('%F %T')}
     data['pairs'].append(pair)
@@ -220,9 +269,10 @@ def main():
     ap.add_argument('cmd', choices=['capture', 'solve', 'list', 'undo', 'clear'])
     ap.add_argument('--drop', type=float, default=0.0, help='marker centre below the tool flange [m]')
     ap.add_argument('--out', default=os.path.expanduser('~/scara_calibration.yaml'))
+    ap.add_argument('--max-shift', type=float, default=MAX_SHIFT_PX, help='camera-movement limit [px] vs pose 1')
     a = ap.parse_args([x for x in sys.argv[1:] if not x.startswith('--ros-args')])
     if a.cmd == 'capture':
-        capture()
+        capture(max_shift_px=a.max_shift)
     elif a.cmd == 'list':
         for i, p in enumerate(json.load(open(STORE))['pairs'] if os.path.exists(STORE) else []):
             x, y, z, u = p['xyzu']
@@ -233,8 +283,10 @@ def main():
         json.dump(d, open(STORE, 'w'), indent=1)
         print(f"removed last pair, {len(d['pairs'])} left")
     elif a.cmd == 'clear':
-        if os.path.exists(STORE):
-            os.rename(STORE, STORE + time.strftime('.%Y%m%d-%H%M%S.bak'))
+        stamp = time.strftime('.%Y%m%d-%H%M%S.bak')
+        for f in (STORE, REF_IMAGE):
+            if os.path.exists(f):
+                os.rename(f, f + stamp)
         print('cleared (old pairs kept as .bak)')
     else:
         frame = json.load(open(STORE))['pairs'][0]['frame']
