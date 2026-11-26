@@ -12,7 +12,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: pip install "numpy<2" pyyaml pytest
+      - run: pip install "numpy<2" scipy pyyaml pytest
       - name: Unit tests (pure Python, no ROS needed)
         env:
           PYTHONPATH: src/scara_safety:src/scara_perception:src/scara_calibration:src/scara_plc_bridge
