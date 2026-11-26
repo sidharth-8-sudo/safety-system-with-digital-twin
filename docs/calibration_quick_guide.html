@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>SCARA Camera Calibration - Quick Guide</title>
+<style>
+@page { size: A4; margin: 9mm 12mm; }
+body { font-family: "Liberation Sans", Arial, sans-serif; font-size: 10pt; color: #111; line-height: 1.28; margin: 0; }
+h1 { font-size: 17pt; margin: 0 0 1mm; }
+.sub { color: #444; margin: 0 0 2.5mm; }
+h2 { font-size: 11pt; margin: 3mm 0 1.4mm; padding: 0.8mm 2.5mm; background: #e6e6e6; }
+ol { margin: 0; padding-left: 6mm; }
+li { margin: 0 0 0.8mm; }
+.box { border: 1.5px solid #111; padding: 1.8mm 3mm; margin: 2mm 0; }
+.warn { border-color: #b00; }
+.warn b { color: #b00; }
+code { font-family: "Liberation Mono", monospace; font-size: 9.4pt; background: #f0f0f0; padding: 0 1mm; }
+table { border-collapse: collapse; width: 100%; font-size: 9.6pt; }
+td, th { border: 1px solid #888; padding: 0.9mm 2mm; text-align: left; vertical-align: top; }
+th { background: #f0f0f0; }
+.small { font-size: 9.5pt; color: #444; }
+.two { display: flex; gap: 6mm; } .two > div { flex: 1; }
+p { margin: 1.5mm 0; }
+</style></head><body>
+<h1>SCARA Camera Calibration &ndash; Quick Guide</h1>
+<p class="sub">Do this whenever the camera has been moved, bumped or re-mounted. Takes about 10 minutes. Nothing is sent to the PLC.</p>
+
+<div class="box warn"><b>Safety:</b> jog the robot slowly (low power) in step 3, keep the cell clear and one person at the E-stop.
+This camera system is an extra speed-reduction layer, not a certified safety device.</div>
+
+<h2>1 &nbsp;Prepare (2 min)</h2>
+<ol>
+<li>Camera mounted <b>firmly</b> (tighten the pivot &ndash; tape is not enough). From now on <b>nobody touches the camera</b>.</li>
+<li>Print <code>docs/calibration_marker_4x4_id0_100mm.pdf</code> at <b>100 %</b>. The black square must measure <b>100 mm</b>.
+    Cut it out with a <b>white border of at least 15 mm</b>.</li>
+<li>Fix the marker flat on the gripper, centre <b>80 mm below the flange</b>, facing the camera.
+    <b>Tie back the yellow gripper cables</b> &ndash; nothing may cross the marker's edge.</li>
+<li>Laptop: Ethernet cable to the cell plugged in, camera USB plugged in, lid open.</li>
+</ol>
+
+<h2>2 &nbsp;Start the laptop tool</h2>
+<ol>
+<li>Double-click <b>SCARA Calibration</b> on the desktop. A terminal opens and starts the camera.</li>
+<li>Wait for <code>Camera and robot position OK - start moving the robot.</code></li>
+</ol>
+
+<h2>3 &nbsp;Jog the robot through the poses (Epson RC+ Jog &amp; Teach, low power)</h2>
+<ol>
+<li>Jog to a pose where the marker faces the camera, then <b>let go and wait about 6 s</b> &ndash; the laptop captures by itself.</li>
+<li>Repeat for <b>12&ndash;18 poses</b>: both sides of the robot, near and far from the camera, high and low (Z), and
+    <b>change the tool angle U by &plusmn;40&deg;</b> between poses &ndash; a small U range makes the result worse.</li>
+<li>Each new pose must be at least 30 mm away from the others (or U turned 15&deg;), otherwise it is skipped.</li>
+</ol>
+
+<h2>4 &nbsp;Watch the laptop</h2>
+<div class="two"><div>
+<table>
+<tr><th>Message</th><th>Meaning</th></tr>
+<tr><td><code>pose 7 saved</code></td><td>good, continue</td></tr>
+<tr><td><code>marker NOT visible here</code></td><td>normal for a few poses; if it happens at most poses, the marker is
+hidden (cables, angle) &ndash; fix and start again</td></tr>
+<tr><td><code>the CAMERA HAS MOVED</code></td><td>stop, fix the camera, start again from step 2</td></tr>
+<tr><td><code>no robot position from the PLC</code></td><td>check the laptop Ethernet cable</td></tr>
+</table>
+</div></div>
+<p>It finishes by itself after 18 poses, or press <b>Enter</b> when you have enough (at least 12).</p>
+
+<h2>5 &nbsp;Result</h2>
+<table>
+<tr><th style="width:18%">Result</th><th>What to do</th></tr>
+<tr><td><b>GOOD</b></td><td>Saved automatically. Continue with step 6.</td></tr>
+<tr><td><b>OK</b></td><td>Saved and usable. The hints say how to make it better next time.</td></tr>
+<tr><td><b>REDO</b></td><td>Nothing was changed. Read the reason, fix it (marker, cables, camera), start again.</td></tr>
+</table>
+<p class="small">Saved: <code>~/scara_calibration.yaml</code> (the old one is kept with the date in its name); the depth scale is
+written into <code>perception.yaml</code> automatically. Good values: error &le; 6 mm sideways, &le; 20 mm in depth.</p>
+
+<h2>6 &nbsp;Re-learn the empty-cell background (1 min)</h2>
+<ol>
+<li>Remove the marker, robot to its rest position, <b>everybody out of the camera view</b>, chairs and bags where they normally stay.</li>
+<li>Press <b>Enter</b> in the laptop window. It learns the background and then checks the empty cell for 15 s.</li>
+<li><code>OK - the system is ready.</code> &rarr; done. Close the window.</li>
+</ol>
+
+<p class="small" style="margin-top:4mm">Details: <code>src/scara_calibration</code> in the workspace. Without the desktop icon: <code>ros2 launch scara_calibration calibrate.launch.py</code>, then <code>ros2 run scara_calibration auto_calib</code>.</p>
+</body></html>

@@ -4,6 +4,12 @@
   /joint_states  (robot self-filter)
   ~/learn_background  std_srvs/Trigger   (call with the cell EMPTY of people; robot may be parked)
 """
+import os
+# One BLAS/OpenMP thread: each frame is ~25 ms of small array work, and the default thread pool spun all
+# cores (757 % CPU) between frames, starving the camera driver and the person detector (colour at 3 Hz,
+# perception-stale FAULTs). Must be set before numpy is imported.
+for _v in ('OPENBLAS_NUM_THREADS', 'OMP_NUM_THREADS', 'MKL_NUM_THREADS'):
+    os.environ.setdefault(_v, '1')
 import time
 import numpy as np
 import rclpy
@@ -28,7 +34,8 @@ class DepthIntrusion(Node):
         p = self.declare_parameters('', [
             ('target_frame', 'base_link'), ('monitor_radius_m', 2.4), ('z_min_m', 0.10), ('z_max_m', 2.2),
             ('voxel_m', 0.08), ('min_cluster_points', 40), ('self_filter_margin_m', 0.12),
-            ('background_frames', 30), ('background_file', ''),
+            ('background_frames', 30), ('background_file', ''), ('depth_scale', 1.0),
+            ('self_filter_top_m', 0.0), ('self_filter_hose_margin_m', 0.0),
             ('L1', 0.325), ('L2', 0.275), ('h_j1', 0.2095), ('h_j2', 0.065), ('shaft_len', 0.189)])
         self.P = {x.name: x.value for x in p}
         self.g = ScaraGeometry(self.P['L1'], self.P['L2'], self.P['h_j1'], self.P['h_j2'], self.P['shaft_len'])
@@ -74,9 +81,11 @@ class DepthIntrusion(Node):
             self.get_logger().warn(f'TF missing: {e}', throttle_duration_sec=2.0)
             return
         raw = point_cloud2.read_points_numpy(msg, field_names=('x', 'y', 'z'), skip_nans=True)
-        pts = apply_T(transform_to_matrix(tf.transform), raw.astype(np.float64))
+        # cloud is in the camera optical frame: scaling the points scales the depth along each pixel ray
+        pts = apply_T(transform_to_matrix(tf.transform), raw.astype(np.float64) * self.P['depth_scale'])
         pts = crop(pts, self.P['monitor_radius_m'], self.P['z_min_m'], self.P['z_max_m'])
-        pts = self_filter(pts, self.q, self.g, self.P['self_filter_margin_m'])
+        pts = self_filter(pts, self.q, self.g, self.P['self_filter_margin_m'],
+                          self.P['self_filter_top_m'] or None, self.P['self_filter_hose_margin_m'])
 
         if self.learning > 0:
             self.bg.add(pts)

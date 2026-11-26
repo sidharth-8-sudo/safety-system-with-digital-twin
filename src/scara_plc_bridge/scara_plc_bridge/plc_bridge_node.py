@@ -46,7 +46,7 @@ class PlcBridge(Node):
             ('safety_timeout_s', 0.30), ('plc_heartbeat_timeout_s', 0.50),
             ('publish_joint_states', True), ('write_enabled', True),
             ('register_layout', 'contract'),      # contract = register_map.py, cell = existing cell PLC
-            ('arm_L1', 0.325), ('arm_L2', 0.275), ('elbow_hand', 1),
+            ('arm_L1', 0.325), ('arm_L2', 0.275), ('elbow_hand', 1), ('tool_offset_mm', [0.0, 0.0]),
             ('cell_safety_block_start', -1)])     # cell layout: D-register of the Linux block, -1 = never write
         self.P = {x.name: x.value for x in p}
         self.cell = self.P['register_layout'] == 'cell'
@@ -155,7 +155,8 @@ class PlcBridge(Node):
     def _read_cell(self):
         c = cl.decode_cell_block(self.cli.read_holding_registers(cl.BLOCK_START, cl.BLOCK_LEN))
         q, ok = cl.ik_xyzu(c['x_mm'], c['y_mm'], c['z_mm'], c['u_deg'],
-                           self.P['arm_L1'], self.P['arm_L2'], self.P['elbow_hand'])
+                           self.P['arm_L1'], self.P['arm_L2'], self.P['elbow_hand'],
+                           tuple(self.P['tool_offset_mm']))
         if not ok and not self.warned_unreachable:
             self.get_logger().warn(f"pose X={c['x_mm']:.1f} Y={c['y_mm']:.1f} outside the arm_L1/arm_L2 reach - "
                                    'check the arm lengths (joints clamped)')

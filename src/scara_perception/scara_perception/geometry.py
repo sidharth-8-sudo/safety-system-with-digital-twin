@@ -3,12 +3,13 @@ import math
 import numpy as np
 
 
-def depth_to_meters(depth: np.ndarray, encoding: str) -> np.ndarray:
-    """Orbbec publishes 16UC1 in millimetres; Gazebo publishes 32FC1 in metres."""
+def depth_to_meters(depth: np.ndarray, encoding: str, scale: float = 1.0) -> np.ndarray:
+    """Orbbec publishes 16UC1 in millimetres; Gazebo publishes 32FC1 in metres.
+    scale corrects the camera's depth scale error (depth_scale from the calibration, 0.977 = reads 2.3 % long)."""
     if encoding in ('16UC1', 'mono16'):
-        return depth.astype(np.float32) * 0.001
+        return depth.astype(np.float32) * np.float32(0.001 * scale)
     if encoding == '32FC1':
-        d = depth.astype(np.float32)
+        d = depth.astype(np.float32) * np.float32(scale)
         d[~np.isfinite(d)] = 0.0
         return d
     raise ValueError(f'unsupported depth encoding {encoding}')

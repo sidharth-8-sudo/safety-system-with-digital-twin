@@ -60,6 +60,8 @@ def generate_launch_description():
              parameters=[plc, {'plc_host': LC('plc_host'), 'write_enabled': LC('plc_write')}]),
         # 6. visualisation
         Node(package='rviz2', executable='rviz2', arguments=['-d', rviz], condition=IfCondition(LC('rviz'))),
+        IncludeLaunchDescription(PythonLaunchDescriptionSource(os.path.join(share('scara_bringup'), 'launch', 'viz_cloud.launch.py')),   # smooth cloud for RViz
+                                 condition=IfCondition(LC('rviz'))),
         IncludeLaunchDescription(
             PythonLaunchDescriptionSource(os.path.join(share('scara_bringup'), 'launch', 'gazebo_twin.launch.py')),
             launch_arguments={'with_actor': 'false', 'use_sim_time': 'false', 'sim_camera': 'false'}.items(),

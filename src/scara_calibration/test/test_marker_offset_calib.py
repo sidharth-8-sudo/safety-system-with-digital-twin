@@ -47,3 +47,33 @@ def test_quaternion_roundtrip():
                    [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)],
                    [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]])
     assert np.allclose(Rq, R, atol=1e-9)
+
+
+def _stereo(cam, k_true, depth_step, rng):
+    """Camera that reads depth k_true too short/long and in quantised steps; the image direction stays exact."""
+    rng_m = np.linalg.norm(cam, axis=1)
+    measured = np.round(rng_m / k_true / depth_step + rng.uniform(-0.5, 0.5, len(cam))) * depth_step
+    return cam * (measured / rng_m)[:, None]
+
+
+def test_weighted_fit_recovers_depth_scale_and_pose():
+    cam, xyzu, R, t = _synthetic(n=15)
+    k_true = 0.976                                      # depth reads 2.4 % long (seen on the Gemini EW)
+    meas = _stereo(cam, k_true, 0.03, np.random.default_rng(3))
+    R2, t2, o, k, across, along = mc.fit_weighted(meas, xyzu, 0.06, solve_offset=True)
+    assert abs(k - k_true) < 0.01
+    assert np.abs(t2 - t).max() < 0.015
+    assert np.sqrt(np.mean(across ** 2)) < 0.003         # image direction is exact here
+
+
+def test_weighted_fit_beats_equal_weights_with_quantised_biased_depth():
+    cam, xyzu, R, t = _synthetic(n=15)
+    meas = _stereo(cam, 0.976, 0.03, np.random.default_rng(4))
+    _, t_classic, _, _ = mc.fit(meas, xyzu, 0.06, solve_offset=True)
+    _, t_weighted, _, _, _, _ = mc.fit_weighted(meas, xyzu, 0.06, solve_offset=True)
+    assert np.linalg.norm(t_weighted - t) < np.linalg.norm(t_classic - t)
+
+
+def test_u_span_is_circular():
+    u = np.radians([100.7, 98.3, 147.7, 73.9, -270.0, -286.4, -295.2])
+    assert abs(mc.circular_span_deg(u) - (147.7 - 64.8)) < 1e-6

@@ -5,7 +5,7 @@ Panels:
     Property Tree Widget:
       Expanded: ~
       Splitter Ratio: 0.5
-    Tree Height: 783
+    Tree Height: 369
 Visualization Manager:
   Class: ""
   Displays:
@@ -69,7 +69,6 @@ Visualization Manager:
           Alpha: 1
           Show Axes: false
           Show Trail: false
-          Value: true
         tool0:
           Alpha: 1
           Show Axes: false
@@ -105,8 +104,8 @@ Visualization Manager:
     - Alpha: 1
       Autocompute Intensity Bounds: true
       Autocompute Value Bounds:
-        Max Value: 1.6103770732879639
-        Min Value: 1.590741753578186
+        Max Value: 0.8873416185379028
+        Min Value: -1.4602957963943481
         Value: true
       Axis: Z
       Channel Name: intensity
@@ -131,7 +130,7 @@ Visualization Manager:
         Durability Policy: Volatile
         History Policy: Keep Last
         Reliability Policy: Best Effort
-        Value: /camera/depth/points
+        Value: /camera/depth/points_viz
       Use Fixed Frame: true
       Use rainbow: true
       Value: true
@@ -152,6 +151,7 @@ Visualization Manager:
       Enabled: true
       Name: Detected persons
       Namespaces:
+        person: true
         state: true
       Topic:
         Depth: 5
@@ -216,7 +216,7 @@ Window Geometry:
   Height: 1011
   Hide Left Dock: false
   Hide Right Dock: false
-  QMainWindow State: 000000ff00000000fd00000001000000000000015600000395fc0200000002fb00000028004400650074006500630074006f007200200064006500620075006700200069006d006100670065000000003f000001530000001700fffffffb000000100044006900730070006c006100790073010000003f00000395000000cc00ffffff000005e20000039500000004000000040000000800000008fc0000000100000002000000010000000a0054006f006f006c00730100000000ffffffff0000000000000000
-  Width: 1854
-  X: 66
+  QMainWindow State: 000000ff00000000fd00000001000000000000015600000395fc0200000002fb00000028004400650074006500630074006f007200200064006500620075006700200069006d006100670065000000003f000001530000001700fffffffb000000100044006900730070006c006100790073000000003f00000395000000cc00ffffff0000039f0000039500000004000000040000000800000008fc0000000100000002000000010000000a0054006f006f006c00730100000000ffffffff0000000000000000
+  Width: 927
+  X: 993
   Y: 32

@@ -33,6 +33,9 @@ from tf2_ros import Buffer, TransformListener
 from scara_safety_msgs.msg import PersonArray, PersonDetection
 from .geometry import (depth_to_meters, deproject, transform_to_matrix, apply_T,
                        person_statistics, mask_pixels, bbox_core_mask)
+from .intrusion import self_filter
+from scara_safety.kinematics import ScaraGeometry
+from sensor_msgs.msg import JointState
 
 
 class PersonDetector(Node):
@@ -43,9 +46,16 @@ class PersonDetector(Node):
             ('target_frame', 'base_link'), ('min_depth_m', 0.25), ('max_depth_m', 4.5),
             ('min_valid_depth_ratio', 0.20), ('min_person_points', 30), ('pixel_stride', 3),
             ('floor_z_m', 0.05), ('frozen_frame_limit', 15), ('tf_timeout_s', 0.05),
-            ('publish_debug_image', True),
+            ('publish_debug_image', True), ('depth_scale', 1.0),
+            ('self_filter_margin_m', 0.12), ('self_filter_top_m', 0.75), ('self_filter_hose_margin_m', 0.0),
+            ('L1', 0.325), ('L2', 0.275), ('h_j1', 0.2095), ('h_j2', 0.065), ('shaft_len', 0.189),
             ('sync_slop_s', 0.06)])   # colour/depth pairing tolerance: > half the depth period (10 fps)
         self.P = {x.name: x.value for x in p}
+        # Robot self-filter: a person standing behind the robot gets mask pixels on the arm, whose depth then
+        # became the person's "closest point" (walk test 2026-10-15: RED at 0.00 m for a person 2.5 m away).
+        self.g = ScaraGeometry(self.P['L1'], self.P['L2'], self.P['h_j1'], self.P['h_j2'], self.P['shaft_len'])
+        self.q, self.q_rx = None, 0.0
+        self.create_subscription(JointState, '/joint_states', self._on_joints, 10)
 
         from ultralytics import YOLO   # imported here so the module loads without it for tests
         self.model = YOLO(self.P['model'])
@@ -74,9 +84,17 @@ class PersonDetector(Node):
         self.pub.publish(out)
         self.get_logger().warn(reason, throttle_duration_sec=2.0)
 
+    def _on_joints(self, m):
+        try:
+            self.q = [m.position[m.name.index(n)] for n in ('joint1', 'joint2', 'joint3', 'joint4')]
+            self.q_rx = time.monotonic()
+        except ValueError:
+            pass
+
     def on_frames(self, color_msg: Image, depth_msg: Image, info: CameraInfo):
         t0 = time.monotonic()
-        depth = depth_to_meters(self.bridge.imgmsg_to_cv2(depth_msg, 'passthrough'), depth_msg.encoding)
+        depth = depth_to_meters(self.bridge.imgmsg_to_cv2(depth_msg, 'passthrough'), depth_msg.encoding,
+                                self.P['depth_scale'])
         h, w = depth.shape
 
         # ---- sensor sanity: blinded / frozen camera ----
@@ -127,6 +145,9 @@ class PersonDetector(Node):
             pts_cam = deproject(us, vs, depth[vs, us], K)
             pts = apply_T(T, pts_cam)
             pts = pts[pts[:, 2] > self.P['floor_z_m']]
+            q = self.q if time.monotonic() - self.q_rx < 0.5 else None    # stale joints: no filter (over-reports)
+            pts = self_filter(pts, q, self.g, self.P['self_filter_margin_m'], self.P['self_filter_top_m'],
+                              self.P['self_filter_hose_margin_m'])
             if len(pts) < self.P['min_person_points']:
                 continue
             c, closest, radius = person_statistics(pts)

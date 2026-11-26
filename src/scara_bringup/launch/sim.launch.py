@@ -51,11 +51,13 @@ def generate_launch_description():
                             ('points', '/camera/depth/points')],
                 parameters=[ust])]),
         Node(package='scara_perception', executable='person_detector', name='person_detector',
-             parameters=[perc, ust, {'device': LC('device')}]),
+             parameters=[perc, ust, {'device': LC('device'), 'depth_scale': 1.0}]),   # Gazebo depth is exact
         Node(package='scara_perception', executable='depth_intrusion', name='depth_intrusion',
-             parameters=[perc, ust]),
+             parameters=[perc, ust, {'depth_scale': 1.0}]),
         Node(package='scara_safety', executable='zone_monitor', parameters=[{'zones_file': zones}, ust]),
         Node(package='scara_plc_bridge', executable='plc_bridge', name='plc_bridge',
              parameters=[{'plc_host': '127.0.0.1', 'plc_port': 5020}, ust]),
         Node(package='rviz2', executable='rviz2', arguments=['-d', rviz], parameters=[ust]),
+        IncludeLaunchDescription(PythonLaunchDescriptionSource(os.path.join(share('scara_bringup'), 'launch', 'viz_cloud.launch.py')),   # smooth cloud for RViz
+                                 launch_arguments={'use_sim_time': 'true'}.items()),
     ])

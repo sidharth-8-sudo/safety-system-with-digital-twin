@@ -52,3 +52,12 @@ def test_safety_block_matches_cam_safety_pou():
     regs = rm.encode_linux_block(7, rm.GREEN, 1.5, 0, 0, 0.05, 1, 0)
     assert regs[0] == 7 and regs[1] == 1 and regs[2] == (1 ^ 0xFFFF)
     assert rm.encode_linux_block(8, 9, -1, 0, 0, -1, 0, 0)[1] == rm.FAULT   # junk state is sent as FAULT
+
+
+def test_ik_matches_rc_plus_joint_display_with_tool1():
+    # 2026-10-15: RC+ World (Tool 1) X 25.319 Y 302.270 Z -11.769 U 13.607, Hand Lefty
+    #             RC+ Joint          J1 121.638 J2 -114.877 J3 -11.769 J4 6.845
+    q, ok = cl.ik_xyzu(25.319, 302.270, -11.769, 13.607, hand=-1, tool_mm=(-76.720, 11.568))
+    assert ok
+    deg = [math.degrees(q[0]), math.degrees(q[1]), q[2] * 1000, math.degrees(q[3])]
+    assert all(abs(a - b) < 0.01 for a, b in zip(deg, [121.638, -114.877, -11.769, 6.845]))

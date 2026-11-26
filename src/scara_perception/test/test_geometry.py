@@ -44,3 +44,34 @@ def test_intrusion_background_and_self_filter():
     kept = self_filter(arm, [0, 0, 0, 0], ScaraGeometry(), 0.12)
     assert len(kept) == 0
     assert len(crop(np.array([[3.0, 0, 1.0], [1.0, 0, 1.0]]), 2.4, 0.1, 2.2)) == 1
+
+
+def test_depth_scale_correction():
+    assert np.isclose(depth_to_meters(np.array([[2000]], np.uint16), '16UC1', 0.977)[0, 0], 1.954, atol=1e-4)
+    assert np.isclose(depth_to_meters(np.array([[2.0]], np.float32), '32FC1', 0.977)[0, 0], 1.954, atol=1e-4)
+
+
+def test_self_filter_custom_top_removes_hoses_above_arm():
+    from scara_perception.intrusion import self_filter
+    from scara_safety.kinematics import ScaraGeometry
+    g = ScaraGeometry(0.325, 0.275, 0.2095, 0.065, 0.189)
+    q = [0.0, 0.0, 0.0, 0.0]                               # arm stretched along +x
+    on_arm_high = np.array([[0.30, 0.0, 0.60]])           # hose loop above arm 1
+    person = np.array([[0.30, 0.50, 0.60]])               # 0.5 m beside the arm
+    assert len(self_filter(on_arm_high, q, g, 0.12)) == 1            # default top 0.42 m keeps it
+    assert len(self_filter(on_arm_high, q, g, 0.12, z_top=0.75)) == 0
+    assert len(self_filter(person, q, g, 0.12, z_top=0.75)) == 1
+
+
+def test_self_filter_hose_corridor_base_to_wrist():
+    import math
+    from scara_perception.intrusion import self_filter
+    from scara_safety.kinematics import ScaraGeometry
+    g = ScaraGeometry(0.325, 0.275, 0.2095, 0.065, 0.189)
+    q = [0.0, math.radians(-100), 0.0, 0.0]               # elbow strongly bent
+    # wrist ~ (0.277, -0.271): the hose chord base->wrist lies far from both links at its midpoint
+    hose = np.array([[0.14, -0.135, 0.60]])
+    assert len(self_filter(hose, q, g, 0.12, z_top=0.85)) == 1                    # links alone miss it
+    assert len(self_filter(hose, q, g, 0.12, z_top=0.85, hose_margin=0.25)) == 0
+    person = np.array([[0.9, 0.6, 0.60]])
+    assert len(self_filter(person, q, g, 0.12, z_top=0.85, hose_margin=0.25)) == 1

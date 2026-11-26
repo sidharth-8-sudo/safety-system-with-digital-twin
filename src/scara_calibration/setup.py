@@ -12,5 +12,6 @@ setup(
         'capture = scara_calibration.capture_node:main',
         'publish_extrinsics = scara_calibration.publish_extrinsics_node:main',
         'marker_offset_calib = scara_calibration.marker_offset_calib:main',
+        'auto_calib = scara_calibration.auto_calib:main',
     ]},
 )

@@ -14,6 +14,11 @@ person_detector:
     frozen_frame_limit: 15       # identical consecutive depth frames => sensor frozen
     tf_timeout_s: 0.05
     publish_debug_image: true
+    depth_scale: 0.997           # camera depth reads 0.3 % long: from calibration 2026-11-24 15:52 (depth_scale in
+                                 # ~/scara_calibration.yaml). Update after each recalibration. sim.launch.py sets 1.0
+    self_filter_margin_m: 0.12   # drop person points within this of the arm (horizontal) ...
+    self_filter_top_m: 0.85      # ... and below this height: arm housing + hose loop reach ~0.78 m
+    self_filter_hose_margin_m: 0.35  # + corridor base column -> arm end (hose bundle), see intrusion.self_filter
     sync_slop_s: 0.06            # colour/depth pairing tolerance; 0.04 dropped ~20 % of frames in bursts -> FAULT
 
 depth_intrusion:
@@ -23,7 +28,10 @@ depth_intrusion:
     z_min_m: 0.10
     z_max_m: 2.2
     voxel_m: 0.08
-    min_cluster_points: 40
+    min_cluster_points: 120      # robot-edge fragments while moving: max 94 points (2026-10-15); a hand at 1.5 m is several hundred
     self_filter_margin_m: 0.12   # points within this distance of the arm capsules are the robot itself
+    self_filter_top_m: 0.85      # robot incl. hose loop is below this (default 0.42 m missed the hoses)
+    self_filter_hose_margin_m: 0.35  # corridor base -> arm end: hose loop swings 0.25-0.27 m out (folded arm, 2026-10-16)
     background_frames: 30        # frames used by ~/learn_background
     background_file: ''          # optional .npy to load/save the learned background
+    depth_scale: 0.997           # same as person_detector (see above)

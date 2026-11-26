@@ -15,7 +15,10 @@ plc_bridge:
     register_layout: cell
     arm_L1: 0.325                # m, Epson T6-602S arm 1 (VERIFY)
     arm_L2: 0.275                # m, arm 2 (VERIFY)
-    elbow_hand: 1                # +1 / -1 = sign of J2 (Epson righty/lefty) - VERIFY against RC+ joint display
+    elbow_hand: -1               # sign of J2. Robot runs LEFTY = J2 negative (checked vs RC+ joints 2026-10-15)
+    # Reported X/Y is the ACTIVE TOOL point. Tool 1 (RC+ Tools page, active in the cell) = X -76.720 Y 11.568
+    # Z 0 U 0 mm. With it, IK matches the RC+ joint display to 0.001 deg. Update if the tool or Tool no. changes.
+    tool_offset_mm: [-76.720, 11.568]
     # Camera speed link (plc/CAM_SAFETY_cell.st): 300 = write the safety block to D300..D309. -1 = never write.
     # Writing also needs write_enabled (real.launch.py plc_write:=true). Only blocks in cell_layout.FREE_BLOCKS.
-    cell_safety_block_start: -1
+    cell_safety_block_start: -1    # -1 = never write. Set 300 only after installing CAM_SAFETY (see plc/CELL_CAMERA_LINK.md)

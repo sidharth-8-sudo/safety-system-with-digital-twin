@@ -76,6 +76,8 @@ def generate_launch_description():
 
         # 5. visualisation
         Node(package='rviz2', executable='rviz2', arguments=['-d', rviz]),
+        IncludeLaunchDescription(PythonLaunchDescriptionSource(os.path.join(share('scara_bringup'), 'launch', 'viz_cloud.launch.py')),   # smooth cloud for RViz
+                                 condition=IfCondition(LC('camera'))),
         IncludeLaunchDescription(
             PythonLaunchDescriptionSource(os.path.join(share('scara_bringup'), 'launch', 'gazebo_twin.launch.py')),
             launch_arguments={'with_actor': 'false', 'use_sim_time': 'false', 'sim_camera': 'false'}.items(),
