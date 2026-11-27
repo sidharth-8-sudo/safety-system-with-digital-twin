@@ -58,7 +58,140 @@ PLANS = {6: [{'name': f'{d}_t{k}', 'direction': d, 'angle_deg': a,
               'instruction': f'ROBOT RUNNING. Start at the far mark on the {d.upper()} line, walk in at normal pace and '
                              f'STOP AT THE RED LINE (1.0 m from the base - NOT at the bench). Stand 5 s, walk back out.'}
              for d, a in [('front', 90), ('front-left', 135)] for k in (1, 2, 3)]}
+# Experiment 3: approach speed. Front line, floor marks every 0.5 m from 2.5 m; the laptop plays the pace.
+PLANS[3] = [{'name': f'{v:.1f}mps_t{k}', 'direction': 'front', 'angle_deg': 90, 'speed_mps': v,
+             'instruction': f'Stand on the 2.5 m mark (FRONT line). After 3 high clicks walk in at {v:.1f} m/s: reach '
+                            f'the next 0.5 m mark on every click ({0.5 / v:.2f} s apart) until the bench, stand 3 s, walk out.',
+             'max_s': 45.0 if v < 0.2 else MAX_TRIAL_S}
+            for v in (0.2, 0.4, 0.6, 0.8, 1.0) for k in (1, 2)]
+# Experiment 7: lighting. Same walk-in as Exp 2 on the front line, under different light (set by the team).
+LIGHT = [('normal', 'room lights ON as usual'), ('dark', 'room lights OFF'),
+         ('bright', 'extra strong light (lamp / torches) on the walker'),
+         ('backlight', 'bright light BEHIND the walker, shining towards the camera')]
+PLANS[7] = [{'name': f'{c}_t{k}', 'direction': 'front', 'angle_deg': 90, 'lighting': c,
+             'instruction': f'LIGHTING: {d.upper()}. Start at the far mark (>= 2.5 m) on the FRONT line, walk in at normal '
+                            f'pace until RED, stop at the bench, stand 3 s, walk back out.'}
+            for c, d in LIGHT for k in (1, 2)]
+# Experiment 5: zone size. Arm-following zone only (fixed base rings off): RED = s, YELLOW = s + 0.5 m from the arm.
+PLANS[5] = [{'name': f'red{sz:.1f}_t{k}', 'direction': 'front', 'angle_deg': 90, 'red_m': sz, 'yellow_m': sz + 0.5,
+             'instruction': f'ZONES: RED {sz:.1f} m / YELLOW {sz + 0.5:.1f} m from the ARM. Start at the far mark (>= 2.5 m) '
+                            f'on the FRONT line, walk in at normal pace until RED, stop at the bench, stand 3 s, walk out.'}
+            for sz in (0.4, 0.6, 0.8, 1.0) for k in (1, 2)]
+# Experiment 9: conventional operation vs camera link. Robot RUNNING; gCamEnable is set in RC+ by the team.
+PLANS[9] = [{'name': f'{c}_t{k}', 'direction': 'front', 'angle_deg': 90, 'condition': c,
+             'instruction': f'{d} ROBOT RUNNING. Start at the far mark on the FRONT line, walk in at normal pace and '
+                            f'STOP AT THE RED LINE (1.0 m from the base - NOT at the bench). Stand 5 s, walk back out.'}
+            for c, d in (('conventional', 'RC+: gCamEnable = 0 (robot IGNORES the camera).'),
+                         ('camera_link', 'RC+: gCamEnable = 1 (camera slows the robot).')) for k in (1, 2, 3)]
+# Experiment 11: static vs dynamic zone, same 0.6 m safety distance. Robot RUNNING, camera link ON (gCamEnable = 1).
+ZONE_SPECS = {'static': {'static': (1.2, 1.7), 'dynamic': None},     # rings: reach 0.6 m + 0.6 m (+0.5 for YELLOW)
+              'dynamic': {'static': None, 'dynamic': (0.6, 1.1)}}    # around the arm: 0.6 m (+0.5 for YELLOW)
+PLANS[11] = [{'name': f'{c}_t{k}', 'direction': 'front', 'angle_deg': 90, 'zone_mode': c, 'max_s': 40.0,
+              'instruction': f'ZONES: {c.upper()}. ROBOT RUNNING, gCamEnable = 1. Start at the far mark on the FRONT line, '
+                             f'walk to the 1.5 m mark, STAND THERE 15 s while the robot works, then walk back out.'}
+             for c in ('static', 'dynamic') for k in (1, 2, 3)]
 PLC_HOST = '192.168.1.5'
+
+
+class ZoneSwitcher:
+    """Experiment 5: replaces the running zone_monitor by one with the trial's zone sizes; restores the normal one."""
+    def __init__(self, out):
+        self.out, self.proc, self.size = out, None, None
+        from ament_index_python.packages import get_package_share_directory
+        import yaml
+        self.yaml = yaml
+        self.default = os.path.join(get_package_share_directory('scara_safety'), 'config', 'zones.yaml')
+
+    def _stop_running(self):
+        """Stop EVERY running zone_monitor (also the one behind a `ros2 run` wrapper, which does not pass SIGINT on)
+        and wait until none is left, so that exactly one zone monitor publishes /safety/state."""
+        def pids():
+            out = subprocess.run(['pgrep', '-f', '^/usr/bin/python3 [^ ]*lib/scara_safety/zone_monitor --ros-args'], capture_output=True,
+                                 text=True).stdout
+            return [int(x) for x in out.split() if int(x) != os.getpid()]
+        for pid in pids():
+            try:
+                os.kill(pid, 2)
+            except ProcessLookupError:
+                pass
+        if self.proc is not None:
+            try:
+                self.proc.send_signal(2)
+            except ProcessLookupError:
+                pass
+        for _ in range(40):
+            if not pids():
+                break
+            time.sleep(0.25)
+        for pid in pids():                      # still there after 10 s: terminate
+            try:
+                os.kill(pid, 15)
+            except ProcessLookupError:
+                pass
+        if self.proc is not None:
+            try:
+                self.proc.wait(5)
+            except subprocess.TimeoutExpired:
+                self.proc.kill()
+            self.proc = None
+        time.sleep(1.0)
+
+    def _start(self, path):
+        cmd = ['ros2', 'run', 'scara_safety', 'zone_monitor', '--ros-args', '-p', f'zones_file:={path}']
+        self.proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    def use(self, red, yellow):
+        return self.use_spec(f'red{red:.1f}', None, (red, yellow))
+
+    def use_spec(self, tag, static, dynamic):
+        """static / dynamic = (red, yellow) in m or None (off). Writes zones_<tag>.yaml and swaps the zone monitor."""
+        if self.size == tag:
+            return None
+        cfg = self.yaml.safe_load(open(self.default))
+        cfg['zones'] = [z for z in cfg['zones'] if z['level'] == 'GREEN']
+        if static:
+            for name, level, rad in (('red_core', 'RED', static[0]), ('yellow_ring', 'YELLOW', static[1])):
+                cfg['zones'].append({'name': name, 'level': level, 'type': 'cylinder', 'radius': float(rad),
+                                     'z_min': 0.0, 'z_max': 2.2})
+        if dynamic:
+            cfg['dynamic_arm_zone'].update(enabled=True, red_margin=float(dynamic[0]), yellow_margin=float(dynamic[1]))
+        else:
+            cfg['dynamic_arm_zone'].update(enabled=False)
+        os.makedirs(self.out, exist_ok=True)
+        path = os.path.join(self.out, f'zones_{tag}.yaml')
+        self.yaml.safe_dump(cfg, open(path, 'w'), sort_keys=False)
+        self._stop_running()
+        self._start(path)
+        self.size = tag
+        return path
+
+    def restore(self):
+        if self.size is None:
+            return
+        self._stop_running()
+        subprocess.Popen(['ros2', 'run', 'scara_safety', 'zone_monitor', '--ros-args', '-p',
+                          f'zones_file:={self.default}'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                         start_new_session=True)
+        print('Normal zones restored (RED 1.0 m / YELLOW 1.6 m from the base + arm margins 0.40 / 0.90 m).')
+
+
+def click_track(speed, path):
+    """WAV: 3 high count-in clicks, then one click per 0.5 m at the given speed (8 clicks)."""
+    import wave
+    import numpy as np
+    rate, dt = 22050, 0.5 / speed
+    ci = min(dt, 1.0)                      # count-in spacing (at most 1 s, so slow speeds don't wait long)
+    times = [i * ci for i in range(3)] + [3 * ci + i * dt for i in range(8)]
+    sig = np.zeros(int(rate * (times[-1] + 0.5)))
+    for k, t in enumerate(times):
+        f = 1400 if k < 3 else 800
+        n = int(0.08 * rate)
+        tone = 0.6 * np.sin(2 * np.pi * f * np.arange(n) / rate) * np.hanning(n)
+        i = int(t * rate)
+        sig[i:i + n] += tone
+    with wave.open(path, 'wb') as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(rate)
+        w.writeframes((np.clip(sig, -1, 1) * 32000).astype('<i2').tobytes())
 
 
 class Recorder:
@@ -180,7 +313,7 @@ class Recorder:
             meta = dict(meta, joints=dict(zip(self.joints.name, [round(v, 5) for v in self.joints.position])))
         rviz = start_rviz_recording(os.path.join(folder, 'rviz.mp4'))
         extra = {'w_tcp': None, 'w_plc': None, 'ft': None, 'fp': None}
-        if meta.get('experiment') == 4:
+        if meta.get('experiment') in (4, 9, 11):
             extra['ft'] = open(os.path.join(folder, 'robot.csv'), 'w', newline='')
             extra['fp'] = open(os.path.join(folder, 'plc_bits.csv'), 'w', newline='')
             extra['w_tcp'], extra['w_plc'] = csv.writer(extra['ft']), csv.writer(extra['fp'])
@@ -293,8 +426,9 @@ def main():
     ex.add_node(node)
     spin_thread = threading.Thread(target=ex.spin, daemon=True)
     spin_thread.start()
+    zones = ZoneSwitcher(out) if exp in (5, 11) else None
     print(f'Experiment {exp} - {len(plan)} trials. Evidence goes to {out}')
-    if exp == 4:
+    if exp in (4, 9, 11):
         rec.start_plc_reader()
         print('Reading D201 (CAM_CLEAR / CAM_ALIVE) from the PLC, read only.')
     time.sleep(2.0)
@@ -320,6 +454,31 @@ def main():
         if k == 'r' and i > 0:
             i -= 1
             continue
+        if tr.get('zone_mode') is not None:
+            spec = ZONE_SPECS[tr['zone_mode']]
+            path = zones.use_spec(tr['zone_mode'], spec['static'], spec['dynamic'])
+            if path:
+                print(f" switching zones to {tr['zone_mode'].upper()} ...")
+                t_sw = time.time()
+                time.sleep(3.0)
+                while time.time() - t_sw < 20 and (time.time() - rec.last_state_t > 0.5 or
+                                                   rec.state is None or rec.state.health_flags):
+                    time.sleep(0.5)
+                ok = time.time() - rec.last_state_t < 0.5 and rec.state is not None and not rec.state.health_flags
+                print(' zones ready.' if ok else ' WARNING: no healthy zone state yet - check before walking')
+            tr = dict(tr, zones_file=os.path.join(out, f"zones_{tr['zone_mode']}.yaml"))
+        if tr.get('red_m') is not None:
+            path = zones.use(tr['red_m'], tr['yellow_m'])
+            if path:
+                print(f" switching zones to RED {tr['red_m']:.1f} m / YELLOW {tr['yellow_m']:.1f} m from the arm ...")
+                t_sw = time.time()
+                time.sleep(3.0)
+                while time.time() - t_sw < 20 and (time.time() - rec.last_state_t > 0.5 or
+                                                   rec.state is None or rec.state.health_flags):
+                    time.sleep(0.5)
+                ok = time.time() - rec.last_state_t < 0.5 and rec.state is not None and not rec.state.health_flags
+                print(' zones ready.' if ok else ' WARNING: no healthy zone state yet - check before walking')
+            tr = dict(tr, zones_file=os.path.join(out, f"zones_red{tr['red_m']:.1f}.yaml"))  # Exp 5
         for c in range(START_DELAY_S, 0, -1):
             sys.stdout.write(f'\r Go to the start mark ... recording starts in {c:2d} s   ')
             sys.stdout.flush()
@@ -327,9 +486,14 @@ def main():
         print()
         folder = os.path.join(out, f"{tr['idx']:02d}_{tr['name']}")
         rec.start(folder, f"EXP{exp} {tr['name']}", dict(tr, experiment=exp, trial_index=tr['idx']))
-        print(f" RECORDING ... walk now. Enter = stop (auto-stop after {MAX_TRIAL_S:.0f} s)")
+        if tr.get('speed_mps'):
+            wav = os.path.join(folder, 'pace_clicks.wav')
+            click_track(tr['speed_mps'], wav)
+            subprocess.Popen(['paplay', wav], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        limit = tr.get('max_s', MAX_TRIAL_S)
+        print(f" RECORDING ... walk now. Enter = stop (auto-stop after {limit:.0f} s)")
         t0 = time.time()
-        while time.time() - t0 < MAX_TRIAL_S:
+        while time.time() - t0 < limit:
             k = key(0.2)
             if k is not None:
                 break
@@ -342,6 +506,8 @@ def main():
         rec.stop()
         print('\n saved: ' + summary(folder))
         i += 1
+    if zones is not None:
+        zones.restore()
     print(f'\nDone. Evidence in {out}\nGraphs:  python3 experiments/exp{exp}_analyze.py {out}')
     input('Press Enter to close.')
     ex.shutdown()

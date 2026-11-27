@@ -61,7 +61,7 @@ def main():
     ax.set_xlabel('Robot X [mm]   (+X = right)')
     ax.set_ylabel('Robot Y [mm]   (+Y = front / walkway)')
     ax.legend(frameon=False, loc='upper center', bbox_to_anchor=(0.5, -0.09), ncol=2)
-    ax.set_title(f'Experiment 10 - robot positions, real (RC+) vs RViz ({n} poses)\n'
+    ax.set_title(f'Experiment 9 - robot positions, real (RC+) vs RViz ({n} poses)\n'
                  'grey = arm as drawn from the ROS joints, dotted = max reach 600 mm', loc='left', color=INK,
                  fontsize=11)
     fig.tight_layout()
@@ -83,7 +83,7 @@ def main():
     ax.set_ylim(0, max(1.0, max(e_plc + e_rv) * 1.3))
     ax.grid(axis='x', visible=False)
     ax.legend(frameon=False, ncol=2, loc='upper center', bbox_to_anchor=(0.5, -0.22))
-    ax.set_title('Experiment 10 - tool point position error per pose', loc='left', fontweight='bold', color=INK)
+    ax.set_title('Experiment 9 - tool point position error per pose', loc='left', fontweight='bold', color=INK)
     fig.tight_layout()
     fig.savefig(os.path.join(root, 'graph_position_error.png'), dpi=150)
     plt.close(fig)
@@ -109,7 +109,7 @@ def main():
         axs[1].set_title('J3 (Z)', loc='left', fontweight='bold', color=INK)
         for a in axs:
             a.grid(axis='x', visible=False)
-        fig.suptitle('Experiment 10 - joint angle difference, RViz model vs RC+ joint display', x=0.02, ha='left',
+        fig.suptitle('Experiment 9 - joint angle difference, RViz model vs RC+ joint display', x=0.02, ha='left',
                      fontsize=12, color=INK)
         fig.tight_layout()
         fig.savefig(os.path.join(root, 'graph_joint_error.png'), dpi=150)
